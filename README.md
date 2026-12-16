@@ -3,7 +3,7 @@
 ## Goal
 Create network activity in my own virtual lab, capture it with Wireshark, and understand what a SOC analyst would see.
 
-**Status:** in progress. Ping and host discovery are done.
+**Status:** in progress. Ping, host discovery, and port scanning are done.
 
 ## Lab setup
 VirtualBox with a Host-only network, so the lab traffic stays inside my computer.
@@ -49,13 +49,54 @@ Kali sent many ARP requests ("Who has 192.168.56.x?") in a few seconds to find d
 
 ![ARP requests in Wireshark](screenshots/02-wireshark-arp.png)
 
+## Step 4: SYN scan (`-sS`)
+```bash
+sudo nmap -sS 192.168.56.101 -oN syn-scan.txt
+```
+**Result:**
+
+| Port | State | Service |
+|---|---|---|
+| 22/tcp | open | ssh |
+| 9090/tcp | closed | zeus-admin |
+| (988 ports) | filtered | blocked by CentOS's firewall |
+
+Scan took **5.09 seconds**. In Wireshark, each attempt is just `SYN` from Kali, then either `SYN, ACK` (open) or `RST, ACK` (closed) from CentOS. The connection is never completed, which is why this is called a "stealth" scan.
+
+![Nmap SYN scan](screenshots/03-nmap-syn-scan.png)
+![SYN scan in Wireshark](screenshots/03-wireshark-syn-scan.png)
+
+## Step 5: Connect scan (`-sT`)
+```bash
+nmap -sT 192.168.56.101 -oN connect-scan.txt
+```
+**Result:** same ports (22 open, 9090 closed), but it took **83.91 seconds** — much slower than `-sS`.
+
+In Wireshark, port 22 shows the full three-way handshake, followed by a reset:
+```
+SYN → SYN, ACK → ACK → RST, ACK
+```
+A real connection is completed, so this type of scan is easier for the target to log.
+
+![Nmap connect scan](screenshots/04-nmap-connect-scan.png)
+![Connect scan in Wireshark](screenshots/04-wireshark-connect-scan.png)
+
+## Step 6: Service and version detection (`-sV`)
+```bash
+sudo nmap -sV -p 22 192.168.56.101 -oN service-scan.txt
+```
+**Result:** `22/tcp open ssh OpenSSH 9.9 (protocol 2.0)`
+
+Nmap finds this by reading the "banner" the service sends before encryption starts. Following the TCP stream in Wireshark shows it in plain text: `SSH-2.0-OpenSSH_9.9`.
+
+![SSH banner in Wireshark](screenshots/05-wireshark-ssh-banner.png)
+
 ## What I learned
 - Wireshark only records traffic while the capture is running, so I start it before running a command.
 - On a local network, Nmap host discovery uses ARP.
+- A SYN scan (`-sS`) never completes the handshake, so it's faster and quieter than a connect scan (`-sT`), which completes it and is easier to detect.
+- A service's version can leak in plain text before a connection is encrypted (the SSH banner).
 
 ## Next steps
-- [ ] Port scan with `nmap -sS`
-- [ ] Compare it with `nmap -sT`
-- [ ] Service detection with `nmap -sV`
 - [ ] Firewall and log analysis
 - [ ] Incident report
