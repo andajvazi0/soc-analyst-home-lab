@@ -89,6 +89,7 @@ sudo nmap -sV -p 22 192.168.56.101 -oN service-scan.txt
 
 Nmap finds this by reading the "banner" the service sends before encryption starts. Following the TCP stream in Wireshark shows it in plain text: `SSH-2.0-OpenSSH_9.9`.
 
+![Nmap service scan](screenshots/05-nmap-service-scan.png)
 ![SSH banner in Wireshark](screenshots/05-wireshark-ssh-banner.png)
 
 ## What I learned
